@@ -443,7 +443,7 @@ let precompiled_prim ml =
   else CString.Map.find_opt ml.mltac_tactic Tac2compiledPrim.registered
 
 let rec is_nontac = function
-  | GTacAtm _ | GTacVar _ | GTacRef _ | GTacFun _
+  | GTacAtm _ | GTacVar _ | GTacRel _ | GTacRef _ | GTacFun _
   | GTacPrm _
     -> true
   | GTacCst (kn, _, l) ->
@@ -463,7 +463,9 @@ let rec is_nontac = function
 
 let rec nontac_expr env ((cnt, nonvals) as acc) e = match e with
   | GTacAtm a -> acc, Atm a
-  | GTacVar x ->
+  | GTacVar x | GTacRel (_, x) ->
+    (* [GTacRel] designates the innermost binding of [x], which is also
+       what we get by name. *)
     let x', info = match Id.Map.find_opt x env.env.user_bindings with
       | Some (x,info) -> x, Some info
       | None -> x, None
@@ -528,7 +530,7 @@ and tac_expr env e =
   let (_, nonvals), e =
     let acc = (0, []) in
     match e with
-    | GTacAtm _ | GTacVar _ | GTacRef _ | GTacFun _
+    | GTacAtm _ | GTacVar _ | GTacRel _ | GTacRef _ | GTacFun _
     | GTacOpn _ | GTacPrm _ as e ->
       let acc, e = nontac_expr env acc e in
       acc, Return e
@@ -1037,7 +1039,7 @@ let pp_code recursive prefix knl =
 
 let get_expr_deps e =
   let rec aux deps = function
-  | GTacAtm _ | GTacVar _ -> deps
+  | GTacAtm _ | GTacVar _ | GTacRel _ -> deps
   | GTacRef kn -> KNset.add kn deps
   | GTacFun (_,e) -> aux deps e
   | GTacApp (e,es) -> List.fold_left aux (aux deps e) es
